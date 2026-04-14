@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>11. Sınıf Tarih Projesi - Kusursuz Sistem</title>
+    <style>
+        :root { --p: #2c3e50; --s: #e74c3c; --g: #27ae60; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .container { background: white; max-width: 900px; width: 100%; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); padding: 30px; border-top: 10px solid var(--p); }
+        .game-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .q-list { height: 500px; overflow-y: auto; border: 1px solid #ddd; border-radius: 10px; padding: 10px; }
+        .q-card { padding: 12px; margin-bottom: 8px; background: #fff; border: 1px solid #eee; border-left: 5px solid #ccc; cursor: pointer; transition: 0.2s; font-size: 14px; }
+        .q-card.active { border-left-color: var(--s); background: #fff5f5; }
+        .q-card.done { border-left-color: var(--g); background: #e9f7ef; }
+        .play-panel { background: #fafafa; border-radius: 15px; padding: 20px; display: flex; flex-direction: column; align-items: center; border: 2px dashed #ccc; }
+        .grid { display: flex; gap: 5px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+        .box { width: 35px; height: 35px; border: 2px solid var(--p); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; border-radius: 5px; background: white; }
+        input { padding: 12px; border: 2px solid #ddd; border-radius: 8px; width: 80%; text-align: center; font-size: 16px; margin-bottom: 10px; }
+        button { padding: 12px 30px; background: var(--p); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 85%; }
+        #msg { margin-top: 10px; font-weight: bold; height: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 style="text-align:center; color:var(--p)">🏛️ Tarih Projesi: Akıllı Bulmaca</h1>
+    <div class="game-layout">
+        <div class="q-list" id="ql"></div>
+        <div class="play-panel">
+            <h3 id="qt" style="text-align:center">Soru Seçin</h3>
+            <div class="grid" id="gd"></div>
+            <input type="text" id="in" placeholder="Cevabı yazın..." autocomplete="off">
+            <button onclick="val()">KONTROL ET</button>
+            <div id="msg"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // CEVAP ANAHTARI (Sistem bu harfleri temizleyerek kontrol eder)
+    const quiz = [
+        { q: "Modern diplomasi temeli (1648)?", a: "WESTPHALIA" },
+        { q: "En yaşlı üyenin tahta geçmesi (Ekber ve...)?", a: "ERSHED" },
+        { q: "Batılılaşmanın ilk dönemi?", a: "LALE DEVRİ" },
+        { q: "Padişah yetkisini kısıtlayan ilk belge?", a: "SENEDİ İTTİFAK" },
+        { q: "Yeniçeri Ocağı'nın kaldırılması?", a: "VAKAYI HAYRİYE" },
+        { q: "Hukukun üstünlüğü fermanı (1839)?", a: "TANZİMAT" },
+        { q: "Osmanlı'nın ilk anayasası?", a: "KANUNİ ESASİ" },
+        { q: "1815 Viyana Kongresi sistemi?", a: "METTERNICH" },
+        { q: "Genel Borçlar İdaresi?", a: "DUYUNU UMUMİYE" },
+        { q: "Halkın yönetime katıldığı meclisli dönem?", a: "MEŞRUTİYET" },
+        { q: "Gayrimüslim hakları fermanı (1856)?", a: "ISLAHAT" },
+        { q: "III. Selim'in batılı modern ordusu?", a: "NİZAMI CEDİD" },
+        { q: "Rusya'nın Slav birliği politikası?", a: "PANSLAVİZM" },
+        { q: "Hammadde ve pazar arayışı?", a: "EMPERYALİZM" },
+        { q: "Osmanlı'nın modern üniversitesi?", a: "DARÜLFÜNUN" },
+        { q: "Osmanlı'nın ilk kağıt para?", a: "KAİME" },
+        { q: "Tazminat ödenen ilk antlaşma?", a: "KÜÇÜK KAYNARCA" },
+        { q: "Osmanlı'yı Avrupa devleti sayan antlaşma?", a: "PARİS" },
+        { q: "18. yy'da imzalanan son kazançlı antlaşma?", a: "BELGRAD" },
+        { q: "İzmir-Aydın arası ulaşım yeniliği?", a: "DEMİRYOLU" }
+    ];
+
+    let active = -1;
+
+    // Harf Temizleme Motoru (S, Ş, I, İ, Boşluk hepsini eşitler)
+    function clean(s) {
+        if(!s) return "";
+        return s.toString().toUpperCase()
+            .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G')
+            .replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C')
+            .replace(/\s/g, '') // Boşlukları sil
+            .replace(/[^-A-Z]/g, ''); // Sadece harf bırak
+    }
+
+    function init() {
+        const list = document.getElementById('ql');
+        quiz.forEach((obj, i) => {
+            const d = document.createElement('div');
+            d.className = 'q-card';
+            d.id = 'qc-'+i;
+            d.innerText = (i+1) + ". " + obj.q;
+            d.onclick = () => {
+                active = i;
+                document.getElementById('qt').innerText = obj.q;
+                document.getElementById('in').value = "";
+                document.getElementById('msg').innerText = "";
+                const gd = document.getElementById('gd');
+                gd.innerHTML = "";
+                const cAns = clean(obj.a);
+                for(let l of cAns) {
+                    const b = document.createElement('div');
+                    b.className = 'box';
+                    gd.appendChild(b);
+                }
+                document.querySelectorAll('.q-card').forEach(c => c.classList.remove('active'));
+                d.classList.add('active');
+            };
+            list.appendChild(d);
+        });
+    }
+
+    function val() {
+        if(active === -1) return;
+        const u = clean(document.getElementById('in').value);
+        const c = clean(quiz[active].a);
+
+        if(u === c) {
+            const boxes = document.querySelectorAll('.box');
+            for(let j=0; j<boxes.length; j++) {
+                boxes[j].innerText = c[j];
+                boxes[j].style.background = "#27ae60";
+                boxes[j].style.color = "white";
+            }
+            document.getElementById('msg').innerText = "DOĞRU! 🎉";
+            document.getElementById('msg').style.color = "#27ae60";
+            document.getElementById('qc-'+active).classList.add('done');
+        } else {
+            document.getElementById('msg').innerText = "TEKRAR DENE ❌";
+            document.getElementById('msg').style.color = "#e74c3c";
+        }
+    }
+
+    init();
+    document.getElementById('in').addEventListener("keypress", (e) => { if(e.key === "Enter") val(); });
+</script>
+</body>
+          </html>
+  
